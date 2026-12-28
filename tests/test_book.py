@@ -40,3 +40,30 @@ def test_add_resting_rejects_crossing_order(book):
     book.add_resting(sell(1, 100))
     with pytest.raises(ValueError):
         book.add_resting(buy(2, 100))
+
+
+def test_cancelling_only_order_at_best_moves_best(book):
+    book.add_resting(buy(1, 99))
+    book.add_resting(buy(2, 98))
+    assert book.cancel(1) is True
+    assert book.best_bid() == 98
+
+
+def test_cancel_keeps_other_orders_at_same_price(book):
+    book.add_resting(buy(1, 99))
+    book.add_resting(buy(2, 99))
+    book.cancel(1)
+    assert book.best_bid() == 99
+
+
+def test_cancel_unknown_or_already_cancelled_id(book):
+    book.add_resting(buy(1, 99))
+    assert book.cancel(42) is False
+    assert book.cancel(1) is True
+    assert book.cancel(1) is False
+
+
+def test_duplicate_id_is_rejected(book):
+    book.add_resting(buy(1, 99))
+    with pytest.raises(ValueError):
+        book.add_resting(buy(1, 98))
