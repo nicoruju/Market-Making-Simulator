@@ -43,7 +43,9 @@ def run(
             trades = informed.act(book, v, time)
         else:
             trades = noise.act(book, mid, time)
-        mid = book.mid() or mid
+        book_mid = book.mid()
+        if book_mid is not None:
+            mid = book_mid
         result.times.append(time)
         result.values.append(v)
         result.mids.append(mid)
