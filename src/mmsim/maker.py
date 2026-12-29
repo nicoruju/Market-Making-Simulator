@@ -6,17 +6,19 @@ from mmsim.types import Order, Side, Trade
 
 
 class MarketMaker:
-    def __init__(self, half_spread: int, max_position: int, ids: Iterator[int]) -> None:
+    def __init__(self, half_spread: int, max_position: int, ids: Iterator[int], skew: float = 0) -> None:
         self.position = 0
         self.cash = 0
         self._half_spread = half_spread
         self._max_position = max_position
         self._ids = ids
         self._orders: dict[Side, Order] = {}    # its live orders, at most one per side
+        self._skew: float = skew
 
     def quotes(self, mid: float) -> dict[Side, int]:
-        bid = math.floor(mid - self._half_spread)
-        ask = math.ceil(mid + self._half_spread)
+        centre = mid - self._skew * self.position
+        bid = math.floor(centre - self._half_spread)
+        ask = math.ceil(centre + self._half_spread)
         if self.position <= -self._max_position:
             return {Side.BUY: bid}
         elif self.position >= self._max_position:

@@ -91,3 +91,18 @@ def test_sell_steps_above_a_high_buyer(book, bot):
     book.submit_limit(Order(1, "noise", Side.BUY, 102, 1))
     bot.update(book, 100, 0.0)
     assert (book.best_bid(), book.best_ask()) == (102, 103)
+
+
+@pytest.mark.parametrize(
+    "position, expected",
+    [
+        (0, {Side.BUY: 99, Side.SELL: 101}),
+        (4, {Side.BUY: 97, Side.SELL: 99}),
+        (-4, {Side.BUY: 101, Side.SELL: 103}),
+        (10, {Side.SELL: 96}),
+    ],
+)
+def test_skew_shifts_both_quotes_against_the_position(position, expected):
+    bot = MarketMaker(half_spread=1, max_position=10, ids=count(), skew=0.5)
+    bot.position = position
+    assert bot.quotes(100) == expected

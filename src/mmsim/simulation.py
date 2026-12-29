@@ -27,6 +27,7 @@ def run(
     start: float = 100,
     half_spread: int | None = None,
     max_position: int = 10,
+    skew: float = 0,
 ) -> Result:
     clock_rng, value_rng, flow_rng = make_rngs(seed)
     clock = EventClock(rate, clock_rng)
@@ -41,7 +42,7 @@ def run(
 
     bot = None
     if half_spread is not None:
-        bot = MarketMaker(half_spread, max_position, ids)
+        bot = MarketMaker(half_spread, max_position, ids, skew)
         bot.update(book, mid, time)
 
     while True:

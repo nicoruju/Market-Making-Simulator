@@ -81,3 +81,10 @@ def test_bot_does_not_change_the_value_path():
 
 def test_fixed_spread_bot_makes_money_on_average():
     assert np.mean([profit(run(s, half_spread=1)) for s in range(5)]) > 0
+
+
+def test_skew_keeps_position_closer_to_zero():
+    for seed in range(5):
+        fixed = run(seed, half_spread=1)
+        skewed = run(seed, half_spread=1, skew=0.1)
+        assert np.std(skewed.positions) < np.std(fixed.positions) / 2
