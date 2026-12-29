@@ -5,6 +5,7 @@ from mmsim.book import OrderBook
 from mmsim.process import EventClock, TrueValue, make_rngs
 from mmsim.traders import InformedTrader, NoiseTrader
 from mmsim.types import Trade
+from mmsim.maker import MarketMaker
 
 
 @dataclass
@@ -13,6 +14,8 @@ class Result:
     values: list[float] = field(default_factory=list)
     mids: list[float] = field(default_factory=list)
     trades: list[Trade] = field(default_factory=list)
+    positions: list[int] = field(default_factory=list)
+    cash: list[int] = field(default_factory=list)
 
 
 def run(
@@ -22,16 +25,24 @@ def run(
     sigma: float = 0.5,
     informed_share: float = 0.2,
     start: float = 100,
+    half_spread: int | None = None,
+    max_position: int = 10,
 ) -> Result:
     clock_rng, value_rng, flow_rng = make_rngs(seed)
     clock = EventClock(rate, clock_rng)
     time = 0
     mid = start
     informed = InformedTrader()
-    noise = NoiseTrader(flow_rng, count())
     book = OrderBook()
     value = TrueValue(start, sigma, value_rng)
     result = Result()
+    ids = count()
+    noise = NoiseTrader(flow_rng, ids)
+
+    bot = None
+    if half_spread is not None:
+        bot = MarketMaker(half_spread, max_position, ids)
+        bot.update(book, mid, time)
 
     while True:
         gap = clock.next_gap()
@@ -46,6 +57,11 @@ def run(
         book_mid = book.mid()
         if book_mid is not None:
             mid = book_mid
+        if bot is not None:
+            bot.on_trades(trades)
+            bot.update(book, mid, time)
+            result.positions.append(bot.position)
+            result.cash.append(bot.cash)
         result.times.append(time)
         result.values.append(v)
         result.mids.append(mid)

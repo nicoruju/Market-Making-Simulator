@@ -47,3 +47,37 @@ def test_informed_traders_pull_mid_towards_value():
     without = np.mean([average_gap(run(s, informed_share=0)) for s in seeds])
     with_informed = np.mean([average_gap(run(s, informed_share=0.2)) for s in seeds])
     assert with_informed < without / 2
+
+
+def profit(result):
+    return result.cash[-1] + result.positions[-1] * result.values[-1]
+
+
+def test_no_bot_by_default():
+    result = run(1, duration=50)
+    assert result.positions == result.cash == []
+    assert all(t.maker_owner != "bot" for t in result.trades)
+
+
+def test_bot_records_match_its_trades():
+    result = run(1, duration=100, half_spread=1)
+    assert len(result.positions) == len(result.cash) == len(result.times)
+    fills = [t for t in result.trades if t.maker_owner == "bot"]
+    assert len(fills) > 50
+    # the bot takes the opposite side to whoever traded with it
+    assert result.positions[-1] == sum(-t.taker_side * t.qty for t in fills)
+    assert result.cash[-1] == sum(t.taker_side * t.qty * t.price for t in fills)
+
+
+def test_bot_stays_within_position_limit():
+    result = run(1, half_spread=1, max_position=3)
+    assert max(result.positions) == 3
+    assert min(result.positions) == -3
+
+
+def test_bot_does_not_change_the_value_path():
+    assert run(1, duration=50).values == run(1, duration=50, half_spread=1).values
+
+
+def test_fixed_spread_bot_makes_money_on_average():
+    assert np.mean([profit(run(s, half_spread=1)) for s in range(5)]) > 0
