@@ -36,3 +36,19 @@ range depends on the simulator's settings and isn't a claim about real markets.
 
 Run `python scripts/informed_share.py` to reproduce the table, or
 `python scripts/plot_market.py` to plot single runs.
+
+## Why the market maker never trades straight away
+
+The fixed-spread bot quotes the same distance either side of the mid and waits for
+someone to trade with it. If a new quote would trade as soon as it's posted, the
+bot moves it to one tick short of the price it would have hit. For example, if it
+wants to bid 99 but someone is already selling at 98, it bids 97.
+
+Trading straight away means paying the spread instead of earning it. That can be
+worth it for a trader who knows the price is wrong, but this bot doesn't know the
+true value. All it has is the mid, so if it disagrees with the best ask, the likely
+reason is that its mid is out of date, not that the seller has made a mistake.
+
+A bot with its own estimate of the true value, for example from order flow, could
+take a price when the gap is big enough. This one is the simple baseline to compare
+smarter bots against.
