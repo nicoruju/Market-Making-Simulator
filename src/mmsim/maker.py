@@ -15,10 +15,12 @@ class MarketMaker:
         self._orders: dict[Side, Order] = {}    # its live orders, at most one per side
         self._skew: float = skew
 
-    def quotes(self, mid: float) -> dict[Side, int]:
-        centre = mid - self._skew * self.position
-        bid = math.floor(centre - self._half_spread)
-        ask = math.ceil(centre + self._half_spread)
+    def quotes(self, mid: float, time: float = 0) -> dict[Side, int]:
+        return self._quotes_around(mid - self._skew * self.position, self._half_spread)
+
+    def _quotes_around(self, centre: float, half_spread: float) -> dict[Side, int]:
+        bid = math.floor(centre - half_spread)
+        ask = math.ceil(centre + half_spread)
         if self.position <= -self._max_position:
             return {Side.BUY: bid}
         elif self.position >= self._max_position:
@@ -36,7 +38,7 @@ class MarketMaker:
                     del self._orders[side]
 
     def update(self, book: OrderBook, mid: float, time: float) -> None:
-        quotes = self.quotes(mid)
+        quotes = self.quotes(mid, time)
         for side in list(self._orders):
             order = self._orders[side]
             if order.price != quotes.get(side):
@@ -58,3 +60,25 @@ class MarketMaker:
             if book.submit_limit(order, time):
                 raise RuntimeError("bot's quote traded immediately")
             self._orders[side] = order
+
+
+class AvellanedaStoikov(MarketMaker):
+    def __init__(
+        self,
+        gamma: float,
+        sigma: float,
+        k: float,
+        duration: float,
+        max_position: int,
+        ids: Iterator[int],
+    ) -> None:
+        super().__init__(0, max_position, ids)
+        self._gamma = gamma  # how much it dislikes risk
+        self._sigma = sigma
+        self._k = k  # how quickly fills drop off further from the mid
+        self._duration = duration
+
+    def quotes(self, mid: float, time: float = 0) -> dict[Side, int]:
+        risk = self._gamma * self._sigma**2 * (self._duration - time)
+        half_spread = risk / 2 + math.log(1 + self._gamma / self._k) / self._gamma
+        return self._quotes_around(mid - self.position * risk, half_spread)

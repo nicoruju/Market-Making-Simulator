@@ -3,7 +3,7 @@ from itertools import count
 import pytest
 
 from mmsim.book import OrderBook
-from mmsim.maker import MarketMaker
+from mmsim.maker import AvellanedaStoikov, MarketMaker
 from mmsim.types import Order, Side
 
 
@@ -106,3 +106,46 @@ def test_skew_shifts_both_quotes_against_the_position(position, expected):
     bot = MarketMaker(half_spread=1, max_position=10, ids=count(), skew=0.5)
     bot.position = position
     assert bot.quotes(100) == expected
+
+
+def avellaneda_stoikov(gamma=0.001):
+    return AvellanedaStoikov(
+        gamma=gamma, sigma=0.5, k=1.44, duration=500, max_position=10, ids=count()
+    )
+
+
+@pytest.mark.parametrize(
+    "time, position, expected",
+    [
+        (0, 0, {Side.BUY: 99, Side.SELL: 101}),
+        (0, 8, {Side.BUY: 98, Side.SELL: 100}),
+        (0, -8, {Side.BUY: 100, Side.SELL: 102}),
+        (500, 8, {Side.BUY: 99, Side.SELL: 101}),  # no time left, so no lean
+        (0, 10, {Side.SELL: 100}),
+    ],
+)
+def test_avellaneda_stoikov_quotes(time, position, expected):
+    bot = avellaneda_stoikov()
+    bot.position = position
+    assert bot.quotes(100, time) == expected
+
+
+def test_avellaneda_stoikov_half_spread():
+    # with no time left it's ln(1 + gamma / k) / gamma = 0.69,
+    # so from 100.5 it rounds out to 99 and 102
+    assert avellaneda_stoikov().quotes(100.5, 500) == {Side.BUY: 99, Side.SELL: 102}
+
+
+def test_avellaneda_stoikov_quotes_wider_when_more_risk_averse():
+    def width(gamma):
+        quotes = avellaneda_stoikov(gamma).quotes(100)
+        return quotes[Side.SELL] - quotes[Side.BUY]
+
+    assert width(0.02) > width(0.001)
+
+
+def test_update_passes_the_time_on(book):
+    bot = avellaneda_stoikov()
+    bot.position = 8
+    bot.update(book, 100, 500)
+    assert (book.best_bid(), book.best_ask()) == (99, 101)

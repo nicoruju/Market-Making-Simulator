@@ -88,3 +88,11 @@ def test_skew_keeps_position_closer_to_zero():
         fixed = run(seed, half_spread=1)
         skewed = run(seed, half_spread=1, skew=0.1)
         assert np.std(skewed.positions) < np.std(fixed.positions) / 2
+
+
+def test_avellaneda_stoikov_runs_and_controls_position():
+    for seed in range(3):
+        fixed = run(seed, half_spread=1)
+        result = run(seed, gamma=0.001, k=1.44)
+        assert any(t.maker_owner == "bot" for t in result.trades)
+        assert np.std(result.positions) < np.std(fixed.positions)

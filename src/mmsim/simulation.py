@@ -5,7 +5,7 @@ from mmsim.book import OrderBook
 from mmsim.process import EventClock, TrueValue, make_rngs
 from mmsim.traders import InformedTrader, NoiseTrader
 from mmsim.types import Trade
-from mmsim.maker import MarketMaker
+from mmsim.maker import AvellanedaStoikov, MarketMaker
 
 
 @dataclass
@@ -28,7 +28,10 @@ def run(
     half_spread: int | None = None,
     max_position: int = 10,
     skew: float = 0,
+    gamma: float | None = None,
+    k: float | None = None,
 ) -> Result:
+    # half_spread gives the fixed or skewed bot, gamma and k give Avellaneda-Stoikov
     clock_rng, value_rng, flow_rng = make_rngs(seed)
     clock = EventClock(rate, clock_rng)
     time = 0
@@ -43,6 +46,9 @@ def run(
     bot = None
     if half_spread is not None:
         bot = MarketMaker(half_spread, max_position, ids, skew)
+    elif gamma is not None and k is not None:
+        bot = AvellanedaStoikov(gamma, sigma, k, duration, max_position, ids)
+    if bot is not None:
         bot.update(book, mid, time)
 
     while True:
