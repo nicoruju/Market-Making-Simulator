@@ -3,7 +3,7 @@ from itertools import count
 import pytest
 
 from mmsim.book import OrderBook
-from mmsim.maker import AvellanedaStoikov, MarketMaker
+from mmsim.maker import AvellanedaStoikov, LiquidityMaker, MarketMaker
 from mmsim.types import Order, Side
 
 
@@ -149,3 +149,38 @@ def test_update_passes_the_time_on(book):
     bot.position = 8
     bot.update(book, 100, 500)
     assert (book.best_bid(), book.best_ask()) == (99, 101)
+
+
+@pytest.mark.parametrize(
+    "rival_bid, rival_ask, bid, ask",
+    [
+        (96, 104, 97, 103),
+        (99, 101, 99, 101),  # close rivals don't make it quote tighter
+        (100, 101, 99, 101),
+        (96, 101, 97, 101),
+        (None, 104, 99, 103),
+        (None, None, 99, 101),
+    ],
+)
+def test_liquidity_maker_quotes_just_inside_rivals(book, rival_bid, rival_ask, bid, ask):
+    if rival_bid is not None:
+        book.submit_limit(Order(1, "noise", Side.BUY, rival_bid, 1))
+    if rival_ask is not None:
+        book.submit_limit(Order(2, "noise", Side.SELL, rival_ask, 1))
+    bot = LiquidityMaker(half_spread=1, max_position=10, ids=count(100))
+    # the second update checks that it doesn't react to its own quotes
+    for time in (0, 1):
+        bot.update(book, 100, time)
+        assert {side: order.price for side, order in bot._orders.items()} == {
+            Side.BUY: bid,
+            Side.SELL: ask,
+        }
+
+
+def test_liquidity_maker_keeps_to_position_limit(book):
+    book.submit_limit(Order(1, "noise", Side.BUY, 96, 1))
+    book.submit_limit(Order(2, "noise", Side.SELL, 104, 1))
+    bot = LiquidityMaker(half_spread=1, max_position=10, ids=count(100))
+    bot.position = 10
+    bot.update(book, 100, 0)
+    assert list(bot._orders) == [Side.SELL]

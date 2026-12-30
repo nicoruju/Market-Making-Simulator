@@ -96,3 +96,9 @@ def test_avellaneda_stoikov_runs_and_controls_position():
         result = run(seed, gamma=0.001, k=1.44)
         assert any(t.maker_owner == "bot" for t in result.trades)
         assert np.std(result.positions) < np.std(fixed.positions)
+
+
+def test_widening_earns_more_on_average():
+    normal = [profit(run(s, half_spread=1, skew=0.1)) for s in range(5)]
+    widened = [profit(run(s, half_spread=1, skew=0.1, widen=True)) for s in range(5)]
+    assert np.mean(widened) > np.mean(normal)

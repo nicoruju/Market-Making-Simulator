@@ -67,3 +67,21 @@ def test_duplicate_id_is_rejected(book):
     book.add_resting(buy(1, 99))
     with pytest.raises(ValueError):
         book.add_resting(buy(1, 98))
+
+
+def test_best_excluding_skips_the_owners_orders(book):
+    book.add_resting(sell(1, 101, owner="bot"))
+    book.add_resting(sell(2, 103, owner="bot"))
+    book.add_resting(sell(3, 103, owner="noise"))
+    book.add_resting(sell(4, 104, owner="noise"))
+    book.add_resting(buy(5, 97, owner="noise"))
+    book.add_resting(buy(6, 95, owner="noise"))
+    book.add_resting(buy(7, 99, owner="bot"))
+    assert book.best_excluding(Side.SELL, "bot") == 103
+    assert book.best_excluding(Side.BUY, "bot") == 97
+
+
+def test_best_excluding_with_nobody_else(book):
+    assert book.best_excluding(Side.BUY, "bot") is None
+    book.add_resting(buy(1, 99, owner="bot"))
+    assert book.best_excluding(Side.BUY, "bot") is None

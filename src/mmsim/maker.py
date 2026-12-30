@@ -39,6 +39,7 @@ class MarketMaker:
 
     def update(self, book: OrderBook, mid: float, time: float) -> None:
         quotes = self.quotes(mid, time)
+        quotes = self.adjust(quotes, book)
         for side in list(self._orders):
             order = self._orders[side]
             if order.price != quotes.get(side):
@@ -61,6 +62,9 @@ class MarketMaker:
                 raise RuntimeError("bot's quote traded immediately")
             self._orders[side] = order
 
+    def adjust(self, quotes: dict[Side, int], book: OrderBook) -> dict[Side, int]:
+        return quotes
+
 
 class AvellanedaStoikov(MarketMaker):
     def __init__(
@@ -82,3 +86,13 @@ class AvellanedaStoikov(MarketMaker):
         risk = self._gamma * self._sigma**2 * (self._duration - time)
         half_spread = risk / 2 + math.log(1 + self._gamma / self._k) / self._gamma
         return self._quotes_around(mid - self.position * risk, half_spread)
+
+class LiquidityMaker(MarketMaker):
+    def adjust(self, quotes: dict[Side, int], book: OrderBook) -> dict[Side, int]:
+        rival_bid = book.best_excluding(Side.BUY, "bot")
+        rival_ask = book.best_excluding(Side.SELL, "bot")
+        if Side.BUY in quotes and rival_bid is not None:
+            quotes[Side.BUY] = min(rival_bid + 1, quotes[Side.BUY])
+        if Side.SELL in quotes and rival_ask is not None:
+            quotes[Side.SELL] = max(rival_ask - 1, quotes[Side.SELL])
+        return quotes

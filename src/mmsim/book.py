@@ -44,7 +44,7 @@ class OrderBook:
         return trades
 
     def submit_market(
-        self, owner: str, side: Side, qty: int, time: float = 0.0
+            self, owner: str, side: Side, qty: int, time: float = 0.0
     ) -> list[Trade]:
         """Anything the book can't fill is dropped."""
         if qty <= 0:
@@ -52,7 +52,7 @@ class OrderBook:
         return self._match(owner, side, qty, None, time)
 
     def _match(
-        self, taker: str, side: Side, qty: int, limit: int | None, time: float
+            self, taker: str, side: Side, qty: int, limit: int | None, time: float
     ) -> list[Trade]:
         trades: list[Trade] = []
         while qty > 0:
@@ -84,6 +84,16 @@ class OrderBook:
 
     def _best(self, side: Side) -> int | None:
         return self.best_bid() if side is Side.BUY else self.best_ask()
+
+    def best_excluding(self, side: Side, owner: str) -> int | None:
+        prices = [
+            price
+            for price, level in self._levels[side].items()
+            if any(order.owner != owner for order in level.values())
+        ]
+        if not prices:
+            return None
+        return max(prices) if side is Side.BUY else min(prices)
 
 
 def _crosses(side: Side, price: int, opposite_best: int) -> bool:
